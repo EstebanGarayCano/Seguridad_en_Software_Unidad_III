@@ -54,6 +54,14 @@ def main() -> int:
             os.environ.get("ADMIN_PASSWORD", "admin123"),
             "admin",
         )
+        # Segundo administrador (la ficha pide al menos dos cuentas por rol).
+        creadas += crear_cuenta(
+            cursor,
+            "Administrador Dos",
+            os.environ.get("ADMIN2_EMAIL", f"admin2@{caso['clave']}.test"),
+            os.environ.get("ADMIN_PASSWORD", "admin123"),
+            "admin",
+        )
         for cuenta in caso.get("cuentas_prueba", []):
             creadas += crear_cuenta(cursor, cuenta["nombre"], cuenta["email"], seed_password, cuenta["rol"])
 

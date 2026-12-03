@@ -41,8 +41,79 @@ def sembrar_registro(cursor):  # Esteban
         )
 
 
-def sembrar_wearables(cursor):  # Carlos
-    pass  # TODO: dispositivo y métricas de ejemplo para los pacientes de prueba
+def sembrar_integracion(cursor):  # Jorge
+    """Profesional pendiente CON documentación completa: el robot de validación lo activa en <= 60 s.
+
+    La tarjeta es un nombre de archivo ficticio; no se sube ninguna imagen real.
+    """
+    email = "profesional.robot@healthsync.test"
+    cursor.execute("SELECT id FROM cuentas WHERE email = %s", (email,))
+    if cursor.fetchone() is None:
+        cursor.execute(
+            "INSERT INTO cuentas (nombre, email, password_hash, rol, estado, fecha_nacimiento) "
+            "VALUES (%s, %s, %s, 'profesional', 'pendiente', '1988-03-15')",
+            ("Profesional Robot", email, hashear_password(os.environ.get("SEED_PASSWORD", "prueba123"))),
+        )
+        cursor.execute(
+            "INSERT INTO perfiles_profesionales (cuenta_id, especialidad, tarjeta_archivo, costo_consulta) "
+            "VALUES (%s, 'Pediatría', 'tarjeta-ficticia.png', 20)",
+            (cursor.lastrowid,),
+        )
+
+
+def _ids_por_email(cursor, *emails):
+    marcas = ", ".join(["%s"] * len(emails))
+    cursor.execute(f"SELECT email, id FROM cuentas WHERE email IN ({marcas})", emails)
+    return dict(cursor.fetchall())
+
+
+def sembrar_wearables(cursor):  # Carlos (completado en integración)
+    """Un dispositivo por paciente y 24 h de métricas ficticias.
+
+    La lectura más reciente de frecuencia cardíaca de Paciente Uno es 138 bpm (fuera de rango)
+    para que el robot de alertas tenga algo que evaluar desde el primer arranque.
+    Idempotente: solo inserta métricas si los pacientes no tienen ninguna.
+    """
+    from datetime import datetime, timedelta
+
+    ids = _ids_por_email(cursor, "paciente1@healthsync.test", "paciente2@healthsync.test")
+    pac1, pac2 = ids.get("paciente1@healthsync.test"), ids.get("paciente2@healthsync.test")
+    if not (pac1 and pac2):
+        return
+
+    for paciente, nombre in ((pac1, "Reloj de prueba A"), (pac2, "Pulsera de prueba B")):
+        cursor.execute("SELECT id FROM dispositivos WHERE paciente_id = %s LIMIT 1", (paciente,))
+        if cursor.fetchone() is None:
+            cursor.execute(
+                "INSERT INTO dispositivos (paciente_id, nombre, tipo) VALUES (%s, %s, 'reloj')",
+                (paciente, nombre),
+            )
+
+    # Solo en el primer arranque: si ya hay métricas, no se agregan más (evita nuevos disparos al reiniciar).
+    cursor.execute("SELECT 1 FROM metricas WHERE paciente_id IN (%s, %s) LIMIT 1", (pac1, pac2))
+    if cursor.fetchone():
+        return
+
+    # Fechas relativas a la hora del primer arranque, redondeadas a la hora.
+    ahora = datetime.now().replace(minute=0, second=0, microsecond=0)
+    filas = []
+    for paciente, base_fc, base_spo2 in ((pac1, 72, 97), (pac2, 68, 96)):
+        for h in range(24, 0, -1):
+            momento = ahora - timedelta(hours=h)
+            filas.append((paciente, "heart-rate", base_fc + (h % 7), "beats/min", momento))
+            filas.append((paciente, "oxygen-saturation", base_spo2 - (h % 2), "%", momento))
+        dia = ahora.replace(hour=0)
+        filas.append((paciente, "step-count", 6500 if paciente == pac1 else 3200, "steps", dia))
+        filas.append((paciente, "sleep-duration", 7 if paciente == pac1 else 5, "h", dia))
+    # Lectura más reciente fuera de rango (dispara la alerta de Paciente Uno).
+    filas.append((pac1, "heart-rate", 138, "beats/min", ahora))
+    # Paciente Dos: oxígeno normal en la lectura más reciente (su alerta NO se dispara).
+    filas.append((pac2, "oxygen-saturation", 97, "%", ahora))
+
+    cursor.executemany(
+        "INSERT IGNORE INTO metricas (paciente_id, tipo, valor, unidad, medido_en) VALUES (%s, %s, %s, %s, %s)",
+        filas,
+    )
 
 
 def sembrar_consultas(cursor):  # Alejandro
@@ -99,8 +170,35 @@ def sembrar_consultas(cursor):  # Alejandro
         )
 
 
-def sembrar_alertas(cursor):  # Samuel
-    pass  # TODO: alertas de ejemplo (p. ej. frecuencia cardíaca > 120)
+def sembrar_alertas(cursor):  # Samuel (completado en integración)
+    """Alertas de ejemplo.
+
+    - Paciente Uno: frecuencia cardíaca > 120, avisa a Profesional Uno (tiene consentimiento 'alertas').
+      Con la lectura semilla de 138 bpm se dispara en el primer ciclo: 2 correos en Mailpit.
+    - Paciente Dos: oxígeno < 90, sin aviso al profesional; no se dispara con los datos semilla.
+    """
+    ids = _ids_por_email(
+        cursor, "paciente1@healthsync.test", "paciente2@healthsync.test", "profesional1@healthsync.test"
+    )
+    pac1, pac2 = ids.get("paciente1@healthsync.test"), ids.get("paciente2@healthsync.test")
+    pro1 = ids.get("profesional1@healthsync.test")
+    if not (pac1 and pac2 and pro1):
+        return
+    ejemplos = (
+        (pac1, "heart-rate", "mayor", 120, 1, pro1),
+        (pac2, "oxygen-saturation", "menor", 90, 0, None),
+    )
+    for paciente, metrica, operador, umbral, notificar, profesional in ejemplos:
+        cursor.execute(
+            "SELECT id FROM alertas WHERE paciente_id = %s AND metrica = %s AND operador = %s",
+            (paciente, metrica, operador),
+        )
+        if cursor.fetchone() is None:
+            cursor.execute(
+                "INSERT INTO alertas (paciente_id, metrica, operador, umbral, notificar_profesional, profesional_id) "
+                "VALUES (%s, %s, %s, %s, %s, %s)",
+                (paciente, metrica, operador, umbral, notificar, profesional),
+            )
 
 
 def sembrar_creditos(cursor):  # Carlos
@@ -133,9 +231,12 @@ def sembrar_creditos(cursor):  # Carlos
 
 
 def sembrar(cursor):
+    # Orden: los créditos van antes que las consultas para que el libro de movimientos
+    # tenga primero el saldo inicial (+100) y después los cobros de las consultas semilla.
     sembrar_base(cursor)
     sembrar_registro(cursor)
+    sembrar_integracion(cursor)
+    sembrar_creditos(cursor)
     sembrar_wearables(cursor)
     sembrar_consultas(cursor)
     sembrar_alertas(cursor)
-    sembrar_creditos(cursor)
