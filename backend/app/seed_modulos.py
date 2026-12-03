@@ -46,7 +46,57 @@ def sembrar_wearables(cursor):  # Carlos
 
 
 def sembrar_consultas(cursor):  # Alejandro
-    pass  # TODO: consultas de ejemplo y consentimientos
+    """Consultas de ejemplo (realizadas y agendadas) y consentimientos para probar el módulo.
+
+    Idempotente: la restricción única (profesional_id, fecha_hora) hace que INSERT IGNORE no
+    duplique, y el cobro solo se registra cuando la consulta se insertó de verdad.
+    """
+    cursor.execute(
+        "SELECT email, id FROM cuentas WHERE email IN "
+        "('paciente1@healthsync.test', 'paciente2@healthsync.test', "
+        "'profesional1@healthsync.test', 'profesional2@healthsync.test')"
+    )
+    ids = dict(cursor.fetchall())
+    pac1, pac2 = ids.get("paciente1@healthsync.test"), ids.get("paciente2@healthsync.test")
+    pro1, pro2 = ids.get("profesional1@healthsync.test"), ids.get("profesional2@healthsync.test")
+    if not all((pac1, pac2, pro1, pro2)):
+        return  # el caso activo no es healthsync
+
+    # (paciente, profesional, fecha_hora, estado, diagnóstico, notas). Datos ficticios.
+    ejemplos = [
+        (pac1, pro1, "2026-11-10 09:00:00", "realizada", "Control general sin hallazgos",
+         "Paciente asintomático. Se recomienda actividad física regular y control en 6 meses."),
+        (pac2, pro1, "2026-11-12 10:30:00", "realizada", "Insomnio leve",
+         "Refiere dormir menos de 6 horas. Se revisan métricas de sueño del wearable; higiene del sueño."),
+        # Cita ya ocurrida, pendiente de notas: para probar el registro de notas clínicas.
+        (pac1, pro2, "2026-11-20 15:00:00", "agendada", None, None),
+        (pac1, pro2, "2027-01-15 08:00:00", "agendada", None, None),
+        (pac2, pro2, "2027-01-15 08:30:00", "agendada", None, None),
+    ]
+    for paciente, profesional, fecha, estado, diagnostico, notas in ejemplos:
+        cursor.execute("SELECT costo_consulta FROM perfiles_profesionales WHERE cuenta_id = %s", (profesional,))
+        fila = cursor.fetchone()
+        costo = fila[0] if fila else 10
+        cursor.execute(
+            "INSERT IGNORE INTO consultas (paciente_id, profesional_id, fecha_hora, estado, costo_creditos, "
+            "diagnostico_resumido, notas_clinicas) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            (paciente, profesional, fecha, estado, costo, diagnostico, notas),
+        )
+        if cursor.rowcount == 1:  # solo si se insertó: cobro coherente con el libro de movimientos
+            consulta_id = cursor.lastrowid
+            cursor.execute("UPDATE cuentas SET creditos = creditos - %s WHERE id = %s", (costo, paciente))
+            cursor.execute(
+                "INSERT INTO movimientos_credito (cuenta_id, tipo, monto, referencia) VALUES (%s, 'consulta', %s, %s)",
+                (paciente, -costo, f"consulta:{consulta_id}"),
+            )
+
+    # Paciente Uno autoriza a Profesional Uno a ver sus métricas y a recibir sus alertas.
+    # Paciente Dos no autoriza nada: sirve para probar el 403 del acceso a métricas.
+    for tipo in ("metricas", "alertas"):
+        cursor.execute(
+            "INSERT IGNORE INTO consentimientos (paciente_id, profesional_id, tipo, otorgado) VALUES (%s, %s, %s, 1)",
+            (pac1, pro1, tipo),
+        )
 
 
 def sembrar_alertas(cursor):  # Samuel

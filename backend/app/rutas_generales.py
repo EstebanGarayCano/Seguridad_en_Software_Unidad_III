@@ -29,12 +29,19 @@ def config_publica():
 # ----------------------------------------------------------------- Directorio
 @bp.get("/directorio")
 def directorio():
-    """Busca cuentas activas por nombre (con especialidad y costo si son profesionales)."""
-    termino = request.args.get("q", "")
+    """Busca profesionales activos por nombre o especialidad (público).
+
+    Antes concatenaba el término en el SQL (inyección SQL) y listaba también pacientes y
+    administradores. Ahora va parametrizado y solo expone profesionales activos (Alejandro).
+    """
+    termino = str(request.args.get("q", "")).strip()[:80]
+    patron = "%" + termino.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     resultados = consultar(
         "SELECT c.id, c.nombre, c.rol, p.especialidad, p.costo_consulta "
-        "FROM cuentas c LEFT JOIN perfiles_profesionales p ON p.cuenta_id = c.id "
-        f"WHERE c.estado = 'activo' AND c.nombre LIKE '%{termino}%' ORDER BY c.nombre"
+        "FROM cuentas c JOIN perfiles_profesionales p ON p.cuenta_id = c.id "
+        "WHERE c.estado = 'activo' AND c.rol = 'profesional' "
+        "AND (c.nombre LIKE %s OR p.especialidad LIKE %s) ORDER BY c.nombre LIMIT 100",
+        (patron, patron),
     )
     return jsonify(resultados=resultados)
 
