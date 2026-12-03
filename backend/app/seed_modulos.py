@@ -54,7 +54,32 @@ def sembrar_alertas(cursor):  # Samuel
 
 
 def sembrar_creditos(cursor):  # Carlos
-    pass  # TODO: movimientos iniciales de ejemplo
+    """Registra una única apertura para los pacientes ficticios del caso."""
+    from .config import cargar_caso
+
+    for ejemplo in cargar_caso()["cuentas_prueba"]:
+        if ejemplo["rol"] != "paciente":
+            continue
+        cursor.execute(
+            "SELECT id, creditos FROM cuentas WHERE email = %s AND rol = 'paciente' FOR UPDATE",
+            (ejemplo["email"],),
+        )
+        cuenta = cursor.fetchone()
+        if not cuenta:
+            continue
+        cuenta_id, saldo = cuenta
+        cursor.execute("SELECT id FROM movimientos_credito WHERE cuenta_id = %s LIMIT 1 FOR UPDATE", (cuenta_id,))
+        if cursor.fetchone():
+            continue
+        # En volúmenes anteriores a 02-modulos.sql la nueva columna arrancó en cero.
+        if saldo == 0:
+            saldo = 100
+            cursor.execute("UPDATE cuentas SET creditos = %s WHERE id = %s", (saldo, cuenta_id))
+        cursor.execute(
+            "INSERT INTO movimientos_credito (cuenta_id, tipo, monto, referencia) "
+            "VALUES (%s, 'ajuste', %s, 'Saldo inicial de prueba')",
+            (cuenta_id, saldo),
+        )
 
 
 def sembrar(cursor):
