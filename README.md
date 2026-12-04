@@ -16,6 +16,28 @@ docker compose up --build       # la primera vez tarda varios minutos
   `worker-alertas` (robot C++ de alertas, 1 s), `mailpit`, `mock-api`, `seed`.
 - Organización del código y flujo de trabajo del equipo: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
+## Módulos y responsables
+| Módulo | Ruta en la app | Backend | Responsable |
+|---|---|---|---|
+| Registro y verificación, referidos, robot de validación | `/registro`, `/admin`, `/referidos` | `rutas_auth.py`, `rutas_registro.py`, `worker/src/robot_validacion.cpp` | Esteban |
+| Wearables | `/wearables` | `rutas_wearables.py` | Carlos |
+| Transferencias de crédito | `/creditos` | `rutas_creditos.py` | Carlos |
+| Consultas virtuales | `/consultas`, `/directorio` | `rutas_consultas.py` | Alejandro |
+| Alertas y robot de monitoreo | `/alertas` | `rutas_alertas.py`, `worker/src/robot_alertas.cpp` | Samuel |
+| Integración, datos semilla y entrega | — | `seed.py`, `seed_modulos.py` | Jorge |
+
+## Prueba rápida después de levantar
+1. Mailpit (http://localhost:8025): a los pocos segundos llegan dos correos «Alerta de salud» (Paciente Uno y Profesional Uno), disparados por el robot de alertas con la métrica semilla de 138 bpm.
+2. En menos de 60 s, `profesional.robot@healthsync.test` pasa a activo (robot de validación) y recibe su correo de activación.
+3. Ingrese como `paciente1@healthsync.test` / `prueba123`: saldo de 40 créditos, consultas, métricas y alertas.
+4. Logs de los robots: `docker compose logs -f worker worker-alertas`.
+
+## Generar la entrega
+```bash
+docker compose down -v && docker compose up --build    # verificar arranque desde cero
+python scripts/empaquetar.py --grupo <identificador>   # crea entregas/<grupo>-<fecha>.zip y su SHA-256
+```
+
 ---
 # Documentación original de la plantilla
 

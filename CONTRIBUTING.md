@@ -4,11 +4,10 @@
 | Rama | Responsable |
 |---|---|
 | `main` | Siempre funcional. Solo se actualiza con Pull Request. |
-| `feat/registro` | Esteban |
-| `feat/consultas-ejecucion` | Alejandro |
-| `feat/alertas-programadas` | Samuel |
-| `feat/wearables-catalogo-transferencias` | Carlos |
-| `feat/integracion` | Jorge |
+| `feat/registro` | Esteban (PR #1). Las alertas de Samuel también entraron por esta rama (PR #2) |
+| `feat/consultas` (fork de Alejandro) | Alejandro (PR #4) |
+| `feature/wearables-catalogo-transferencias` (fork de Carlos) | Carlos (PR #3) |
+| `feat/integracion` | Jorge: datos semilla, ENTREGA.md, README y entrega |
 
 ## Flujo diario
 ```bash
@@ -27,7 +26,7 @@ Luego abrir un Pull Request hacia `main` y pedir revisión a otra persona.
    (`__init__.py`, `docker-compose.yml`, `seed.py`, `database/init/*.sql`, `router/index.js`) se avisan en el grupo antes de tocarlos.
 4. Tablas nuevas: solo en `database/init/02-modulos.sql` (lo coordina Jorge).
 5. Anotar decisiones de seguridad en `NOTAS_SEGURIDAD.md` (qué cambió, qué riesgo evitaba, qué se descartó).
-6. Repositorio **privado**.
+6. Repositorio **privado** (verificar en Settings → General → Danger Zone; las docentes se agregan como colaboradoras).
 
 ## Qué archivos edita cada quien (HealthSync)
 | Responsable | Backend | Frontend | C++ / otros |
@@ -42,7 +41,8 @@ Endpoints para robots: usar `@token_worker_requerido` (en `seguridad.py`) bajo `
 Subida de archivos: guardar en `current_app.config["UPLOAD_DIR"]` y usar `FormData` en el frontend (`api.js` ya lo soporta).
 
 ## Estado
+- Los cinco módulos están fusionados en `main` (PR #1 a #4). Integración y datos semilla: `feat/integracion` (Jorge).
 - Registro y verificación (Esteban): implementado. Tras traer estos cambios, todos deben ejecutar `docker compose down -v`
   (hay columnas y tablas nuevas).
 - Directorio: ahora incluye `especialidad` y `costo_consulta` de los profesionales (Alejandro puede extenderlo).
-- Fase 1 es funcional: la auditoría y corrección de vulnerabilidades queda para la fase siguiente (no se corrigió nada de seguridad).
+- Fase 1 es funcional. Cada módulo aplicó controles propios (ver `NOTAS_SEGURIDAD.md`), pero las fallas heredadas de la plantilla en archivos compartidos siguen pendientes para la fase 3.
