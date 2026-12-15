@@ -9,6 +9,8 @@ deterministas: el mismo usuario y la misma métrica siempre producen la misma se
 Algunas lecturas salen deliberadamente fuera de rango para poder probar alertas.
 """
 import hashlib
+import hmac
+import os
 import random
 import time
 import uuid
@@ -41,9 +43,13 @@ def error(codigo: int, mensaje: str):
 def exigir_llave():
     if request.path == "/salud":
         return None
+    esperado = os.environ.get("EXTERNAL_API_KEY", "")
+    if len(esperado) < 16:
+        return error(503, "El token del simulador no está configurado de forma segura.")
     encabezado = request.headers.get("Authorization", "")
-    if not encabezado.startswith("Bearer ") or len(encabezado) <= len("Bearer "):
-        return error(401, "Falta el encabezado Authorization: Bearer <llave>.")
+    recibido = encabezado.removeprefix("Bearer ") if encabezado.startswith("Bearer ") else ""
+    if not esperado or not recibido or not hmac.compare_digest(recibido, esperado):
+        return error(401, "Token Bearer inválido.")
     return None
 
 

@@ -14,7 +14,7 @@ El enunciado completo está en [ENUNCIADO.md](ENUNCIADO.md). Para trabajar este 
 
 ## Cuentas de prueba
 
-Las crea el servicio `seed` con la contraseña `SEED_PASSWORD` del `.env`:
+Las crea el servicio `seed` (perfil explícito) con la contraseña `SEED_PASSWORD` del `.env`:
 
 | Rol | Correos |
 |---|---|

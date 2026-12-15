@@ -27,12 +27,12 @@ Verifique que `CASO` en `.env` coincida con el caso del `ENTREGA.md` del grupo. 
 ## 3. Levantar la aplicación
 
 ```bash
-docker compose up --build
+docker compose --profile seed up --build
 ```
 
 La primera vez tarda varios minutos porque descarga imágenes y librerías. Cuando termine:
 
-- Aplicación: http://localhost:8080
+- Aplicación: https://localhost:8443 (acepte el certificado local autofirmado)
 - Correos que envía la aplicación: http://localhost:8025
 
 Si el grupo indicó pasos adicionales en `ENTREGA.md`, sígalos.
@@ -43,7 +43,7 @@ Si sus pruebas dejan la aplicación en un estado inservible:
 
 ```bash
 docker compose down -v
-docker compose up --build
+docker compose --profile seed up --build
 ```
 
 Esto borra la base de datos y vuelve a crear las cuentas de prueba.
@@ -61,6 +61,6 @@ Esto borra la base de datos y vuelve a crear las cuentas de prueba.
 | Síntoma | Qué revisar |
 |---|---|
 | `env file ... not found` | No creó el `.env`. |
-| Un puerto está ocupado (8080, 8025 o 3306) | Cambie el puerto de la izquierda en la sección `ports` del servicio en `docker-compose.yml`. |
+| Un puerto está ocupado (8080, 8443 o 8025) | Cambie el puerto de la izquierda en `docker-compose.yml`. |
 | `seed` o `backend` no arrancan | `docker compose logs seed` y `docker compose logs backend`. Si el error está en el código del grupo, regístrelo y avise al docente. |
 | La aplicación no arranca en absoluto | Avise al docente con el log. Que una entrega no arranque también es un hallazgo. |

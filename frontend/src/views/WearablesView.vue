@@ -118,7 +118,7 @@ onMounted(cargarHistorial);
           <input id="wearable-tipo" v-model.trim="tipo" class="form-control" maxlength="40"
                  placeholder="Por ejemplo, reloj o pulsera" required />
         </div>
-        <button class="btn btn-primary" :disabled="!nombre || !tipo">
+        <button type="submit" class="btn btn-primary" :disabled="!nombre || !tipo">
           {{ guardando ? "Vinculando…" : "Vincular dispositivo" }}
         </button>
       </fieldset>
@@ -130,7 +130,7 @@ onMounted(cargarHistorial);
     <p v-if="cargando" role="status">Cargando dispositivos…</p>
     <div v-else-if="errorLista" class="alert alert-danger">
       <span role="alert">{{ errorLista }}</span>
-      <button class="btn btn-link" :disabled="guardando" @click="cargarDispositivos">Reintentar</button>
+      <button type="button" class="btn btn-link" :disabled="guardando" @click="cargarDispositivos">Reintentar</button>
     </div>
     <p v-else-if="!dispositivos.length" class="text-secondary">Aún no tienes dispositivos vinculados.</p>
     <ul v-else class="list-group">
@@ -147,7 +147,7 @@ onMounted(cargarHistorial);
         <div class="d-flex gap-2 align-items-center flex-wrap">
           <input id="periodo" v-model.number="dias" type="number" min="1" max="30" step="1" required
                  class="form-control w-auto" :disabled="sincronizando" />
-          <button class="btn btn-primary" :disabled="!dispositivos.length || sincronizando || cargandoHistorial">
+          <button type="submit" class="btn btn-primary" :disabled="!dispositivos.length || sincronizando || cargandoHistorial">
             {{ sincronizando ? "Sincronizando…" : "Sincronizar métricas" }}
           </button>
         </div>
@@ -166,7 +166,7 @@ onMounted(cargarHistorial);
       </select>
       <div v-if="errorHistorial" class="alert alert-danger" role="alert">
         {{ errorHistorial }}
-        <button class="btn btn-link" :disabled="sincronizando" @click="cargarHistorial()">Reintentar</button>
+        <button type="button" class="btn btn-link" :disabled="sincronizando" @click="cargarHistorial()">Reintentar</button>
       </div>
       <p v-if="cargandoHistorial" role="status">Cargando historial…</p>
       <p v-else-if="!errorHistorial && !metricas.length">Todavía no hay lecturas para esta selección.</p>
@@ -181,7 +181,7 @@ onMounted(cargarHistorial);
           </tbody>
         </table>
       </div>
-      <button v-if="siguiente" class="btn btn-outline-secondary" :disabled="cargandoHistorial || sincronizando"
+      <button v-if="siguiente" type="button" class="btn btn-outline-secondary" :disabled="cargandoHistorial || sincronizando"
               @click="cargarHistorial(true)">Ver lecturas anteriores</button>
     </section>
   </div>

@@ -50,6 +50,8 @@ def directorio():
 @bp.get("/cuentas/<int:id_cuenta>")
 @login_requerido
 def ver_cuenta(id_cuenta):
+    if id_cuenta != session.get("id_cuenta"):
+        abort(404)
     cuenta = consultar("SELECT * FROM cuentas WHERE id = %s", (id_cuenta,), uno=True)
     if not cuenta:
         abort(404)
@@ -59,14 +61,16 @@ def ver_cuenta(id_cuenta):
 @bp.put("/cuentas/<int:id_cuenta>")
 @login_requerido
 def actualizar_cuenta(id_cuenta):
+    if id_cuenta != session.get("id_cuenta"):
+        abort(404)
     datos = request.get_json(silent=True) or {}
-    if not datos:
+    if set(datos) != {"nombre"}:
+        abort(400, description="Solo se puede actualizar el nombre del perfil.")
+    nombre = reg.validar_nombre(datos.get("nombre"))
+    if not nombre:
         abort(400, description="No hay datos para actualizar.")
-    asignaciones = ", ".join(f"{campo} = %s" for campo in datos)
-    ejecutar(f"UPDATE cuentas SET {asignaciones} WHERE id = %s", (*datos.values(), id_cuenta))
+    ejecutar("UPDATE cuentas SET nombre = %s WHERE id = %s", (nombre, id_cuenta))
     confirmar()
-    if id_cuenta == session.get("id_cuenta") and "nombre" in datos:
-        session["nombre"] = datos["nombre"]
     cuenta = consultar("SELECT * FROM cuentas WHERE id = %s", (id_cuenta,), uno=True)
     return jsonify(cuenta=reg.serializar(cuenta))
 
@@ -75,13 +79,9 @@ def actualizar_cuenta(id_cuenta):
 @bp.get("/ejemplo/api-externa")
 @login_requerido
 def ejemplo_api_externa():
-    """Consulta la API externa del caso. Opcionalmente recibe la URL a consultar."""
+    """Consulta únicamente una ruta construida a partir de la configuración del servidor."""
     caso = current_app.config["CASO"]["clave"]
-    direccion = request.args.get("url")
     try:
-        if direccion:
-            respuesta = api_externa.get(direccion)
-            return jsonify(estado=respuesta.status_code, contenido=respuesta.text)
         if caso == "healthsync":
             respuesta = api_externa.get(
                 api_externa.url("dataPoints"),

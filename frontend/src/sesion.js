@@ -1,5 +1,5 @@
-// Estado de la sesión en el navegador. Se guarda en localStorage para que
-// sobreviva a la recarga de la página.
+// El navegador conserva solamente metadatos para renderizar la interfaz.
+// La cookie de autenticación es HttpOnly y nunca se consulta desde JavaScript.
 import { reactive } from "vue";
 import { api } from "./api";
 
@@ -25,7 +25,17 @@ export const sesion = reactive({
     localStorage.removeItem("usuario");
   },
 
+  async restaurar() {
+    try {
+      const datos = await api("/auth/yo");
+      this.iniciar(datos.usuario);
+    } catch {
+      this.usuario = null;
+      localStorage.removeItem("usuario");
+    }
+  },
+
   activa() {
-    return document.cookie.includes("sesion=") && this.usuario !== null;
+    return this.usuario !== null;
   },
 });

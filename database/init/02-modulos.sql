@@ -19,6 +19,7 @@ CREATE TABLE perfiles_profesionales (
     cuenta_id       BIGINT UNSIGNED PRIMARY KEY,
     especialidad    VARCHAR(80)  NULL,
     tarjeta_archivo VARCHAR(255) NULL,          -- ruta/nombre del archivo en UPLOAD_DIR
+    documentacion_validada TINYINT(1) NOT NULL DEFAULT 0,
     costo_consulta  INT NOT NULL DEFAULT 10,    -- créditos por consulta
     validado_en     TIMESTAMP NULL,
     validado_por    BIGINT UNSIGNED NULL,       -- admin o NULL si lo validó el robot

@@ -49,7 +49,7 @@ function avisar(texto) {
 }
 
 function fallar(e) {
-  error.value = e.message;
+  error.value = e?.message || String(e);
   mensaje.value = "";
 }
 
@@ -71,9 +71,9 @@ async function cargarTodo() {
     if (rol.value === "paciente") {
       tareas.push(api("/consultas/profesionales").then((d) => (profesionales.value = d.profesionales)));
     }
-    await Promise.all(tareas);
-  } catch (e) {
-    fallar(e);
+    const resultados = await Promise.allSettled(tareas);
+    const rechazado = resultados.find((resultado) => resultado.status === "rejected");
+    if (rechazado) fallar(rechazado.reason);
   } finally {
     cargando.value = false;
   }
@@ -267,7 +267,7 @@ onMounted(cargarTodo);
             </select>
           </div>
           <div class="col-12 d-flex align-items-center gap-3">
-            <button class="btn btn-primary" :disabled="cargando || !profesionalElegido || !formulario.hora">
+            <button type="submit" class="btn btn-primary" :disabled="cargando || !profesionalElegido || !formulario.hora">
               Confirmar y pagar {{ profesionalElegido ? profesionalElegido.costo_consulta : "" }} créditos
             </button>
             <span
@@ -300,13 +300,17 @@ onMounted(cargarTodo);
               <td v-for="tipo in ['metricas', 'alertas']" :key="tipo">
                 <div class="form-check form-switch">
                   <input
+                    :id="`consentimiento-${fila.profesional_id}-${tipo}`"
                     class="form-check-input"
                     type="checkbox"
                     role="switch"
+                    :aria-label="`${tipo === 'metricas' ? 'Ver métricas' : 'Recibir alertas'} de ${fila.profesional_nombre}`"
                     :checked="fila[tipo]"
                     @change="cambiarConsentimiento(fila, tipo)"
                   />
-                  <span class="small">{{ fila[tipo] ? "Autorizado" : "No autorizado" }}</span>
+                  <label class="small" :for="`consentimiento-${fila.profesional_id}-${tipo}`">
+                    {{ fila[tipo] ? "Autorizado" : "No autorizado" }}
+                  </label>
                 </div>
               </td>
             </tr>
@@ -348,7 +352,7 @@ onMounted(cargarTodo);
                 v-for="c in consultas"
                 :key="c.id"
                 :class="{ 'table-active': seleccionada?.id === c.id }"
-                style="cursor: pointer"
+                class="fila-consulta"
                 @click="seleccionar(c)"
               >
                 <td class="text-nowrap">{{ fechaLegible(c.fecha_hora) }}</td>
@@ -365,6 +369,7 @@ onMounted(cargarTodo);
                 <td class="text-end text-nowrap">
                   <button
                     v-if="c.estado === 'agendada' && (c.cancelable || rol === 'profesional')"
+                    type="button"
                     class="btn btn-sm btn-outline-danger"
                     @click.stop="cancelar(c)"
                   >
@@ -390,7 +395,7 @@ onMounted(cargarTodo);
         <!-- Paciente: solo lectura -->
         <template v-if="rol === 'paciente'">
           <p class="mb-1"><strong>Diagnóstico resumido:</strong> {{ seleccionada.diagnostico_resumido || "Pendiente" }}</p>
-          <p class="mb-0" style="white-space: pre-wrap"><strong>Notas clínicas:</strong> {{ seleccionada.notas_clinicas || "Pendiente" }}</p>
+          <p class="mb-0 notas-clinicas"><strong>Notas clínicas:</strong> {{ seleccionada.notas_clinicas || "Pendiente" }}</p>
         </template>
 
         <!-- Profesional: notas y métricas -->
@@ -407,18 +412,18 @@ onMounted(cargarTodo);
               <label class="form-label" for="notas">Notas clínicas</label>
               <textarea id="notas" v-model="notas.notas_clinicas" class="form-control" rows="4" maxlength="5000"></textarea>
             </div>
-            <button class="btn btn-primary" :disabled="cargando">Guardar notas y marcar como realizada</button>
+            <button type="submit" class="btn btn-primary" :disabled="cargando">Guardar notas y marcar como realizada</button>
           </form>
           <p v-else class="text-muted">La consulta está cancelada.</p>
 
           <div v-if="seleccionada.estado !== 'cancelada'">
-            <button class="btn btn-outline-dark btn-sm" @click="verMetricas">Ver métricas del wearable del paciente</button>
+            <button type="button" class="btn btn-outline-dark btn-sm" @click="verMetricas">Ver métricas del wearable del paciente</button>
             <div v-if="errorMetricas" class="alert alert-warning py-2 mt-2 mb-0">{{ errorMetricas }}</div>
             <template v-if="metricas">
               <p v-if="metricas.length === 0" class="text-muted small mt-2 mb-0">
                 El paciente autorizó el acceso, pero no tiene métricas en los últimos 30 días.
               </p>
-              <div v-else class="table-responsive mt-2" style="max-height: 320px">
+              <div v-else class="table-responsive mt-2 tabla-metricas">
                 <table class="table table-sm mb-0">
                   <thead><tr><th>Fecha</th><th>Métrica</th><th>Valor</th></tr></thead>
                   <tbody>
@@ -431,9 +436,24 @@ onMounted(cargarTodo);
                 </table>
               </div>
             </template>
+
           </div>
         </template>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.fila-consulta {
+  cursor: pointer;
+}
+
+.notas-clinicas {
+  white-space: pre-wrap;
+}
+
+.tabla-metricas {
+  max-height: 320px;
+}
+</style>

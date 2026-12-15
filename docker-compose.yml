@@ -10,8 +10,6 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
-    ports:
-      - "3306:3306"
     volumes:
       - db-datos:/var/lib/mysql
       # Los .sql de esta carpeta se ejecutan SOLO al crear el volumen por primera vez.
@@ -23,6 +21,16 @@ services:
       retries: 30
       start_period: 20s
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
 
   mailpit:
     # Servidor de correo de pruebas: captura todos los correos que envía la aplicación.
@@ -30,11 +38,24 @@ services:
     ports:
       - "8025:8025"
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   mock-api:
     # Simulador de la API externa del caso.
     build: ./mock-api
+    environment:
+      EXTERNAL_API_KEY: ${EXTERNAL_API_KEY:?Defina EXTERNAL_API_KEY en .env}
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   seed:
     # Se ejecuta una vez: crea el administrador y las cuentas de prueba.
@@ -42,11 +63,17 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     command: ["python", "-m", "app.seed"]
+    profiles: ["seed"]
     env_file: .env
     environment:
       DB_HOST: db
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - uploads:/data/uploads
     depends_on:
       db:
+        condition: service_healthy
+      backend:
         condition: service_healthy
     restart: "no"
 
@@ -64,8 +91,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      seed:
-        condition: service_completed_successfully
       mailpit:
         condition: service_started
       mock-api:
@@ -77,6 +102,10 @@ services:
       retries: 10
       start_period: 10s
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   worker:
     # Robot de validación de profesionales (C++), cada minuto.
@@ -90,6 +119,10 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   worker-alertas:
     # Robot de monitoreo de alertas (C++), cada segundo. Misma imagen, otro modo.
@@ -103,16 +136,25 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   web:
     # Sirve la SPA (Vue) y redirige /api al backend.
     build: ./frontend
     ports:
-      - "8080:80"
+      - "8080:8080"
+      - "8443:8443"
     depends_on:
       backend:
         condition: service_healthy
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
 volumes:
   db-datos:

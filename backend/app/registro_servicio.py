@@ -37,8 +37,8 @@ def validar_email(valor) -> str:
 
 def validar_password(valor) -> str:
     password = str(valor or "")
-    if len(password) < 6:
-        abort(400, description="La contraseña debe tener al menos 6 caracteres.")
+    if not 8 <= len(password) <= 1024:
+        abort(400, description="La contraseña debe tener entre 8 y 1024 caracteres.")
     return password
 
 
@@ -77,26 +77,79 @@ def serializar(fila: dict) -> dict:
     """Convierte fechas a texto ISO para devolverlas en JSON."""
     salida = {}
     for clave, valor in fila.items():
+        if clave == "password_hash":
+            continue
         salida[clave] = valor.isoformat() if isinstance(valor, (date, datetime)) else valor
     return salida
 
 
 # ---------------------------------------------------------------- Tarjeta profesional
 def guardar_tarjeta(archivo) -> str:
-    """Guarda la imagen de la tarjeta con el nombre que envía el usuario. Devuelve el nombre guardado."""
+    """Valida la firma real de la imagen y la guarda con un nombre interno."""
     carpeta = Path(current_app.config["UPLOAD_DIR"]) / "tarjetas"
     carpeta.mkdir(parents=True, exist_ok=True)
-    nombre = archivo.filename
-    archivo.save(str(carpeta / nombre))
+    contenido = archivo.stream.read()
+    archivo.stream.seek(0)
+    if _imagen_png_valida(contenido):
+        extension = ".png"
+    elif _imagen_jpeg_valida(contenido):
+        extension = ".jpg"
+    else:
+        abort(400, description="La tarjeta debe ser una imagen PNG o JPEG válida.")
+    nombre = secrets.token_hex(16) + extension
+    destino = (carpeta / nombre).resolve()
+    if destino.parent != carpeta.resolve():
+        raise RuntimeError("Destino de tarjeta fuera del directorio permitido.")
+    archivo.save(destino)
     return nombre
+
+
+def _imagen_png_valida(contenido: bytes) -> bool:
+    firma = b"\x89PNG\r\n\x1a\n"
+    if not contenido.startswith(firma) or len(contenido) < 45:
+        return False
+    posicion = len(firma)
+    ancho = alto = 0
+    encontro_final = False
+    while posicion + 12 <= len(contenido):
+        longitud = int.from_bytes(contenido[posicion:posicion + 4], "big")
+        tipo = contenido[posicion + 4:posicion + 8]
+        fin = posicion + 12 + longitud
+        if longitud > len(contenido) - posicion - 12 or fin > len(contenido):
+            return False
+        if tipo == b"IHDR":
+            if longitud != 13:
+                return False
+            ancho = int.from_bytes(contenido[posicion + 8:posicion + 12], "big")
+            alto = int.from_bytes(contenido[posicion + 12:posicion + 16], "big")
+        if tipo == b"IEND":
+            encontro_final = longitud == 0 and fin == len(contenido)
+            break
+        posicion = fin
+    return encontro_final and 1 <= ancho <= 10000 and 1 <= alto <= 10000
+
+
+def _imagen_jpeg_valida(contenido: bytes) -> bool:
+    return len(contenido) >= 100 and contenido.startswith(b"\xff\xd8") and contenido.endswith(b"\xff\xd9")
+
+
+def tarjeta_valida(nombre: str) -> bool:
+    ruta = ruta_tarjeta(nombre)
+    if ruta is None:
+        return False
+    contenido = ruta.read_bytes()
+    return len(contenido) <= 5 * 1024 * 1024 and (
+        _imagen_png_valida(contenido) or _imagen_jpeg_valida(contenido)
+    )
 
 
 def ruta_tarjeta(nombre: str):
     """Ruta de una tarjeta guardada; None si no existe."""
-    if not nombre:
+    if not nombre or Path(nombre).name != nombre:
         return None
-    ruta = Path(current_app.config["UPLOAD_DIR"]) / "tarjetas" / nombre
-    return ruta if ruta.is_file() else None
+    carpeta = (Path(current_app.config["UPLOAD_DIR"]) / "tarjetas").resolve()
+    ruta = (carpeta / nombre).resolve()
+    return ruta if ruta.parent == carpeta and ruta.is_file() else None
 
 
 def borrar_tarjeta(nombre: str):

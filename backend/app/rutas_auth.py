@@ -5,7 +5,18 @@ from . import correo
 from . import registro_servicio as reg
 from .db import confirmar, consultar, ejecutar
 from .db import conexion
-from .seguridad import hashear_password, login_requerido, usuario_actual
+from .seguridad import (
+    crear_sesion,
+    hashear_password,
+    ingreso_bloqueado,
+    limpiar_ingresos,
+    login_requerido,
+    registrar_fallo_ingreso,
+    revocar_sesion,
+    token_csrf,
+    usuario_actual,
+    verificar_password,
+)
 
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -29,7 +40,10 @@ def registro():
 
     rol = datos.get("rol", "")
     roles = current_app.config["CASO"]["roles"]
-    requiere_aprobacion = bool(roles.get(rol, {}).get("requiere_aprobacion"))
+    configuracion_rol = roles.get(rol)
+    if not configuracion_rol or not configuracion_rol.get("registro_publico"):
+        abort(403, description="Ese rol no admite registro público.")
+    requiere_aprobacion = bool(configuracion_rol.get("requiere_aprobacion"))
 
     especialidad = None
     archivo = None
@@ -83,27 +97,32 @@ def ingresar():
     datos = _datos()
     email = str(datos.get("email", "")).strip().lower()
     password = str(datos.get("password", ""))
+    if not email or len(email) > 254 or not password or len(password) > 1024:
+        return jsonify(error="Correo o contraseña incorrectos."), 401
+    if ingreso_bloqueado(email):
+        respuesta = jsonify(error="Demasiados intentos. Inténtelo más tarde.")
+        respuesta.status_code = 429
+        respuesta.headers["Retry-After"] = str(current_app.config["LOGIN_VENTANA_SEGUNDOS"])
+        return respuesta
 
-    cuenta = consultar(
-        f"SELECT * FROM cuentas WHERE email = '{email}' AND password_hash = '{hashear_password(password)}'",
-        uno=True,
-    )
-    if not cuenta:
+    cuenta = consultar("SELECT * FROM cuentas WHERE email = %s", (email,), uno=True)
+    valido = verificar_password(cuenta["password_hash"], password) if cuenta else False
+    if not cuenta or not valido:
+        registrar_fallo_ingreso(email)
         return jsonify(error="Correo o contraseña incorrectos."), 401
     if cuenta["estado"] != "activo":
+        registrar_fallo_ingreso(email)
         return jsonify(error=f"La cuenta está en estado '{cuenta['estado']}'."), 403
 
-    session.permanent = True
-    session["id_cuenta"] = cuenta["id"]
-    session["nombre"] = cuenta["nombre"]
-    session["email"] = cuenta["email"]
-    session["rol"] = cuenta["rol"]
-    return jsonify(usuario=reg.serializar(cuenta))
+    limpiar_ingresos(email)
+    token = crear_sesion(cuenta)
+    return jsonify(usuario=reg.serializar(cuenta), csrf_token=token)
 
 
-@bp.route("/salir", methods=["GET", "POST"])
+@bp.post("/salir")
+@login_requerido
 def salir():
-    session.clear()
+    revocar_sesion()
     return jsonify(mensaje="Sesión cerrada.")
 
 
@@ -111,3 +130,8 @@ def salir():
 @login_requerido
 def yo():
     return jsonify(usuario=usuario_actual())
+
+
+@bp.get("/csrf")
+def csrf():
+    return jsonify(csrf_token=token_csrf())

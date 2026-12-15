@@ -1,7 +1,6 @@
 <script setup>
 // Directorio de profesionales — responsable: Alejandro.
-// Seguridad: todo se pinta con interpolación {{ }} (Vue escapa el HTML). La plantilla usaba
-// v-html con el término buscado y con el nombre de la cuenta, lo que permitía XSS.
+// Seguridad: todo se pinta con interpolación {{ }} para que Vue escape el HTML.
 import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api } from "@/api";
@@ -41,8 +40,9 @@ onMounted(buscar);
     <h1 class="h3 mb-1">Directorio de profesionales</h1>
     <p class="text-muted">Profesionales de salud verificados en la plataforma.</p>
     <form class="d-flex gap-2 mb-3" @submit.prevent="buscar">
-      <input v-model="termino" class="form-control" maxlength="80" placeholder="Buscar por nombre o especialidad" />
-      <button class="btn btn-dark" :disabled="cargando">Buscar</button>
+      <label class="visually-hidden" for="buscar-profesional">Buscar profesional</label>
+      <input id="buscar-profesional" v-model="termino" class="form-control" maxlength="80" placeholder="Buscar por nombre o especialidad" />
+      <button type="submit" class="btn btn-dark" :disabled="cargando">Buscar</button>
     </form>
     <p v-if="buscado" class="text-secondary">Resultados para: <strong>{{ buscado }}</strong></p>
     <div v-if="error" class="alert alert-danger py-2">{{ error }}</div>
@@ -61,6 +61,7 @@ onMounted(buscar);
           <span class="badge text-bg-light border">{{ profesional.costo_consulta }} créditos</span>
           <button
             v-if="sesion.usuario?.rol === 'paciente'"
+            type="button"
             class="btn btn-sm btn-primary"
             @click="agendar(profesional)"
           >

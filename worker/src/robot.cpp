@@ -64,7 +64,11 @@ int main() {
     const char* intervalo_txt = getenv("WORKER_INTERVAL_SECONDS");
     const char* modo_txt = getenv("ROBOT_MODO");
     std::string url_backend = backend ? backend : "http://backend:8000";
-    std::string token_worker = token ? token : "worker-token";
+    if (!token || !*token) {
+        std::cerr << "[robot] WORKER_TOKEN es obligatorio" << std::endl;
+        return 1;
+    }
+    std::string token_worker = token;
     std::string modo = modo_txt ? modo_txt : "validacion";
     int intervalo = intervalo_txt ? atoi(intervalo_txt) : 60;
     if (intervalo < 1) intervalo = 60;
