@@ -52,9 +52,10 @@ onMounted(cargar);
       <h2 class="h5 mt-4">Canjear por suscripción premium</h2>
       <p class="text-secondary">{{ datos.puntos_por_mes }} puntos = 1 mes.</p>
       <form class="d-flex gap-2 align-items-center" @submit.prevent="canjear">
-        <input v-model="meses" type="number" min="1" max="12" class="form-control w-auto" />
+        <label class="visually-hidden" for="meses-premium">Meses de suscripción</label>
+        <input id="meses-premium" v-model="meses" type="number" min="1" max="12" class="form-control w-auto" />
         <span>mes(es)</span>
-        <button class="btn btn-dark">Canjear</button>
+        <button type="submit" class="btn btn-dark">Canjear</button>
       </form>
       <div v-if="mensaje" class="alert alert-success py-2 mt-3">{{ mensaje }}</div>
     </div>

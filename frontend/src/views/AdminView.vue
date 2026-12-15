@@ -49,8 +49,8 @@ onMounted(cargar);
   <div class="col-lg-10">
     <h1 class="h3 mb-3">Solicitudes de profesionales</h1>
     <p class="text-secondary">
-      El robot valida cada minuto a los profesionales con documentación completa y mayores de edad.
-      Aquí se revisan los demás y se puede aprobar o rechazar manualmente.
+      El robot precomprueba cada minuto la estructura documental de profesionales mayores de edad.
+      La aprobación o rechazo final siempre se realiza aquí.
     </p>
     <div class="mb-3 d-flex gap-2 align-items-center">
       <label class="form-label mb-0" for="estado">Estado</label>
@@ -59,7 +59,7 @@ onMounted(cargar);
         <option value="activo">Activos</option>
         <option value="rechazado">Rechazados</option>
       </select>
-      <button class="btn btn-outline-dark btn-sm" @click="cargar">Actualizar</button>
+      <button type="button" class="btn btn-outline-dark btn-sm" @click="cargar">Actualizar</button>
     </div>
     <div v-if="mensaje" class="alert alert-success py-2">{{ mensaje }}</div>
     <div v-if="error" class="alert alert-danger py-2">{{ error }}</div>
@@ -71,25 +71,33 @@ onMounted(cargar);
             <strong>{{ s.nombre }}</strong> <span class="text-secondary">&lt;{{ s.email }}&gt;</span><br />
             <small class="text-secondary">
               {{ s.especialidad || "Sin especialidad" }} · Nació: {{ s.fecha_nacimiento || "—" }} ·
-              Tarjeta: {{ s.tiene_tarjeta ? "adjunta" : "no adjunta" }}
+              Tarjeta: {{ s.tiene_tarjeta ? "adjunta" : "no adjunta" }} ·
+              {{ s.documentacion_validada ? "Prevalidada por el robot" : "Pendiente de prevalidación estructural" }}
             </small>
           </div>
           <span class="badge text-bg-secondary align-self-start">{{ s.estado }}</span>
         </div>
         <div v-if="s.tiene_tarjeta" class="mt-2">
-          <button class="btn btn-outline-secondary btn-sm" @click="alternarTarjeta(s.id)">
+          <button type="button" class="btn btn-outline-secondary btn-sm" @click="alternarTarjeta(s.id)">
             {{ tarjetaAbierta === s.id ? "Ocultar tarjeta" : "Ver tarjeta" }}
           </button>
           <div v-if="tarjetaAbierta === s.id" class="mt-2">
-            <img :src="`/api/registro/solicitudes/${s.id}/tarjeta`" alt="Tarjeta profesional" class="img-fluid border rounded" style="max-height: 320px" />
+            <img :src="`/api/registro/solicitudes/${s.id}/tarjeta`" alt="Tarjeta profesional" class="img-fluid border rounded tarjeta-profesional" />
           </div>
         </div>
         <div v-if="s.estado === 'pendiente'" class="mt-3 d-flex gap-2 flex-wrap">
-          <button class="btn btn-success btn-sm" :disabled="cargando" @click="resolver(s, 'aprobar')">Aprobar</button>
-          <input v-model="motivos[s.id]" class="form-control form-control-sm w-auto" placeholder="Motivo (opcional)" maxlength="255" />
-          <button class="btn btn-danger btn-sm" :disabled="cargando" @click="resolver(s, 'rechazar')">Rechazar</button>
+          <button type="button" class="btn btn-success btn-sm" :disabled="cargando" @click="resolver(s, 'aprobar')">Aprobar</button>
+          <label class="visually-hidden" :for="`motivo-${s.id}`">Motivo del rechazo</label>
+          <input :id="`motivo-${s.id}`" v-model="motivos[s.id]" class="form-control form-control-sm w-auto" placeholder="Motivo (opcional)" maxlength="255" />
+          <button type="button" class="btn btn-danger btn-sm" :disabled="cargando" @click="resolver(s, 'rechazar')">Rechazar</button>
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.tarjeta-profesional {
+  max-height: 320px;
+}
+</style>

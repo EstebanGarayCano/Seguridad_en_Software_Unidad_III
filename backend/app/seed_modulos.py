@@ -4,8 +4,37 @@ Deben ser idempotentes (se ejecutan en cada arranque): use INSERT IGNORE o compr
 Todo dato debe ser ficticio.
 """
 import os
+import struct
+import zlib
+from pathlib import Path
 
 from .seguridad import hashear_password
+
+
+def _password_semilla() -> str:
+    password = os.environ.get("SEED_PASSWORD", "").strip()
+    if not password:
+        raise RuntimeError("SEED_PASSWORD es obligatorio para sembrar datos.")
+    return password
+
+
+def _tarjeta_semilla() -> str:
+    def fragmento(tipo: bytes, datos: bytes) -> bytes:
+        crc = zlib.crc32(tipo)
+        crc = zlib.crc32(datos, crc)
+        return struct.pack(">I", len(datos)) + tipo + datos + struct.pack(">I", crc)
+
+    contenido = (
+        b"\x89PNG\r\n\x1a\n"
+        + fragmento(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
+        + fragmento(b"IDAT", zlib.compress(b"\x00\x00\x00\x00\x00"))
+        + fragmento(b"IEND", b"")
+    )
+    carpeta = Path(os.environ.get("UPLOAD_DIR", "/data/uploads")) / "tarjetas"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    nombre = "tarjeta-semilla.png"
+    (carpeta / nombre).write_bytes(contenido)
+    return nombre
 
 
 def sembrar_base(cursor):
@@ -29,11 +58,17 @@ def sembrar_registro(cursor):  # Esteban
     # el administrador debe revisarlo en el panel.
     email = "profesional.pendiente@healthsync.test"
     cursor.execute("SELECT id FROM cuentas WHERE email = %s", (email,))
-    if cursor.fetchone() is None:
+    existente = cursor.fetchone()
+    if existente:
+        cursor.execute(
+            "UPDATE cuentas SET password_hash = %s WHERE id = %s",
+            (hashear_password(_password_semilla()), existente[0]),
+        )
+    else:
         cursor.execute(
             "INSERT INTO cuentas (nombre, email, password_hash, rol, estado, fecha_nacimiento) "
             "VALUES (%s, %s, %s, 'profesional', 'pendiente', '1985-05-20')",
-            ("Profesional Pendiente", email, hashear_password(os.environ.get("SEED_PASSWORD", "prueba123"))),
+            ("Profesional Pendiente", email, hashear_password(_password_semilla())),
         )
         cursor.execute(
             "INSERT INTO perfiles_profesionales (cuenta_id, especialidad) VALUES (%s, 'Cardiología')",
@@ -42,23 +77,35 @@ def sembrar_registro(cursor):  # Esteban
 
 
 def sembrar_integracion(cursor):  # Jorge
-    """Profesional pendiente CON documentación completa: el robot de validación lo activa en <= 60 s.
+    """Profesional pendiente con documentación completa para prevalidación estructural.
 
-    La tarjeta es un nombre de archivo ficticio; no se sube ninguna imagen real.
+    La activación final requiere un administrador. La tarjeta es un archivo ficticio.
     """
     email = "profesional.robot@healthsync.test"
+    tarjeta = _tarjeta_semilla()
     cursor.execute("SELECT id FROM cuentas WHERE email = %s", (email,))
-    if cursor.fetchone() is None:
+    existente = cursor.fetchone()
+    if existente:
+        cursor.execute(
+            "UPDATE cuentas SET password_hash = %s WHERE id = %s",
+            (hashear_password(_password_semilla()), existente[0]),
+        )
+    else:
         cursor.execute(
             "INSERT INTO cuentas (nombre, email, password_hash, rol, estado, fecha_nacimiento) "
             "VALUES (%s, %s, %s, 'profesional', 'pendiente', '1988-03-15')",
-            ("Profesional Robot", email, hashear_password(os.environ.get("SEED_PASSWORD", "prueba123"))),
+            ("Profesional Robot", email, hashear_password(_password_semilla())),
         )
         cursor.execute(
             "INSERT INTO perfiles_profesionales (cuenta_id, especialidad, tarjeta_archivo, costo_consulta) "
             "VALUES (%s, 'Pediatría', 'tarjeta-ficticia.png', 20)",
             (cursor.lastrowid,),
         )
+    cursor.execute(
+        "UPDATE perfiles_profesionales SET tarjeta_archivo = %s, documentacion_validada = 0 "
+        "WHERE cuenta_id = (SELECT id FROM cuentas WHERE email = %s)",
+        (tarjeta, email),
+    )
 
 
 def _ids_por_email(cursor, *emails):

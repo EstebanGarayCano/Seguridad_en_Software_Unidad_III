@@ -18,6 +18,7 @@ from .seguridad import (
 )
 
 bp = Blueprint("alertas", __name__, url_prefix="/api/alertas")
+bp_interno = Blueprint("alertas_interno", __name__, url_prefix="/api/internal/alertas")
 
 METRICAS = {
     "heart-rate": (0, 300),
@@ -293,7 +294,7 @@ def _cuerpo_correo(alerta: dict) -> str:
     )
 
 
-@bp.post("/internal/evaluar")
+@bp_interno.post("/evaluar")
 @token_worker_requerido
 def evaluar():
     evaluadas = 0

@@ -14,7 +14,7 @@ from .db import confirmar, consultar, ejecutar
 from .seguridad import login_requerido, rol_requerido, token_worker_requerido, usuario_actual
 
 bp = Blueprint("registro", __name__, url_prefix="/api/registro")
-bp_interno = Blueprint("registro_interno", __name__, url_prefix="/api/internal/registro")
+bp_interno = Blueprint("registro_interno", __name__, url_prefix="/api/internal/profesionales")
 
 ESTADOS_LISTABLES = ("pendiente", "rechazado", "activo")
 
@@ -29,12 +29,20 @@ def listar_solicitudes():
         abort(400, description="Estado no válido.")
     filas = consultar(
         "SELECT c.id, c.nombre, c.email, c.fecha_nacimiento, c.estado, c.creado_en, p.especialidad, "
-        "CASE WHEN p.tarjeta_archivo IS NULL THEN 0 ELSE 1 END AS tiene_tarjeta "
+        "CASE WHEN p.tarjeta_archivo IS NULL THEN 0 ELSE 1 END AS tiene_tarjeta, "
+        "p.documentacion_validada "
         "FROM cuentas c LEFT JOIN perfiles_profesionales p ON p.cuenta_id = c.id "
         "WHERE c.rol = 'profesional' AND c.estado = %s ORDER BY c.creado_en, c.id",
         (estado,),
     )
-    solicitudes = [reg.serializar(f) | {"tiene_tarjeta": bool(f["tiene_tarjeta"])} for f in filas]
+    solicitudes = [
+        reg.serializar(f)
+        | {
+            "tiene_tarjeta": bool(f["tiene_tarjeta"]),
+            "documentacion_validada": bool(f["documentacion_validada"]),
+        }
+        for f in filas
+    ]
     return jsonify(solicitudes=solicitudes)
 
 
@@ -131,28 +139,33 @@ _COMPLETA = (
 )
 
 
-@bp_interno.get("/por-validar")
+@bp_interno.get("/pendientes-validables")
 @token_worker_requerido
 def por_validar():
-    """Ids (uno por línea) de profesionales pendientes con documentación completa y mayores de edad."""
+    """Ids pendientes cuya documentación estructural aún no fue revisada."""
     filas = consultar(
         "SELECT c.id FROM cuentas c JOIN perfiles_profesionales p ON p.cuenta_id = c.id "
-        f"WHERE {_COMPLETA} ORDER BY c.id LIMIT 50",
+        f"WHERE {_COMPLETA} AND p.documentacion_validada = 0 ORDER BY c.id LIMIT 50",
         (reg.fecha_limite_mayoria(),),
     )
     return Response("".join(f"{f['id']}\n" for f in filas), mimetype="text/plain")
 
 
-@bp_interno.post("/validar/<int:id_cuenta>")
+@bp_interno.post("/<int:id_cuenta>/aprobar")
 @token_worker_requerido
 def validar(id_cuenta):
-    """Valida un profesional como lo haría un administrador (vuelve a comprobar los criterios)."""
+    """Prevalida documentación; la activación definitiva exige aprobación administrativa."""
     existe = consultar(
-        "SELECT c.id FROM cuentas c JOIN perfiles_profesionales p ON p.cuenta_id = c.id "
+        "SELECT c.id, p.tarjeta_archivo FROM cuentas c JOIN perfiles_profesionales p ON p.cuenta_id = c.id "
         f"WHERE c.id = %s AND {_COMPLETA}",
         (id_cuenta, reg.fecha_limite_mayoria()),
         uno=True,
     )
-    if not existe or not reg.activar_cuenta(id_cuenta, validado_por=None):
+    if not existe or not reg.tarjeta_valida(existe["tarjeta_archivo"]):
         return Response("no aplicable\n", status=409, mimetype="text/plain")
+    ejecutar(
+        "UPDATE perfiles_profesionales SET documentacion_validada = 1 WHERE cuenta_id = %s",
+        (id_cuenta,),
+    )
+    confirmar()
     return Response("ok\n", mimetype="text/plain")

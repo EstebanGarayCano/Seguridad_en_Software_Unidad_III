@@ -100,8 +100,8 @@ async function registrar() {
         <input id="referido" v-model="formulario.codigo_referido" class="form-control" maxlength="12" />
       </div>
       <div v-if="mensaje" class="alert alert-success py-2">{{ mensaje }}</div>
-      <div v-if="error" class="alert alert-danger py-2" v-html="error"></div>
-      <button class="btn btn-dark">Registrarse</button>
+      <div v-if="error" class="alert alert-danger py-2">{{ error }}</div>
+      <button type="submit" class="btn btn-dark">Registrarse</button>
     </form>
   </div>
 </template>

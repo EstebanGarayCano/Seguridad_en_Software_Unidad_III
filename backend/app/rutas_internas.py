@@ -3,6 +3,8 @@
 Cada petición debe traer el encabezado X-Internal-Token con el valor de WORKER_TOKEN.
 Agregue aquí los endpoints que necesiten sus robots.
 """
+import hmac
+
 from flask import Blueprint, Response, abort, current_app, request
 
 from .db import consultar
@@ -12,7 +14,9 @@ bp = Blueprint("interno", __name__, url_prefix="/api/internal")
 
 @bp.before_request
 def verificar_token():
-    if request.headers.get("X-Internal-Token") != current_app.config["WORKER_TOKEN"]:
+    recibido = request.headers.get("X-Internal-Token", "")
+    esperado = current_app.config["WORKER_TOKEN"]
+    if not recibido or not hmac.compare_digest(recibido, esperado):
         abort(401)
 
 

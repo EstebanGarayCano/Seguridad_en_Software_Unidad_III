@@ -19,7 +19,7 @@ void ciclo_alertas(const std::string& backend, const std::string& token) {
 
     long codigo = 0;
     const std::string respuesta =
-        http_post(base + "/api/alertas/internal/evaluar", token, "{}", &codigo);
+        http_post(base + "/api/internal/alertas/evaluar", token, "{}", &codigo);
     if (codigo == 0) {
         std::cerr << "[robot:alertas] Error de red al evaluar alertas" << std::endl;
         return;

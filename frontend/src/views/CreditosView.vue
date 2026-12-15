@@ -75,14 +75,14 @@ onMounted(actualizar);
         <label for="monto" class="form-label">Monto en créditos</label>
         <input id="monto" v-model="monto" inputmode="numeric" pattern="[1-9][0-9]*" maxlength="19"
                required class="form-control mb-3" />
-        <button class="btn btn-primary" :disabled="cargando || saldo === null">Revisar transferencia</button>
+        <button type="submit" class="btn btn-primary" :disabled="cargando || saldo === null">Revisar transferencia</button>
       </form>
       <div v-else>
         <p>Vas a enviar <strong>{{ pendiente.monto }} créditos</strong> a <strong>{{ pendiente.destino }}</strong>.</p>
-        <button class="btn btn-primary me-2" :disabled="enviando" @click="confirmar">
+        <button type="button" class="btn btn-primary me-2" :disabled="enviando" @click="confirmar">
           {{ enviando ? "Enviando…" : "Confirmar transferencia" }}
         </button>
-        <button class="btn btn-outline-secondary" :disabled="enviando" @click="pendiente = null; errorEnvio = ''">Volver</button>
+        <button type="button" class="btn btn-outline-secondary" :disabled="enviando" @click="pendiente = null; errorEnvio = ''">Volver</button>
       </div>
       <p v-if="aviso" class="text-success mt-2 mb-0" role="status">{{ aviso }}</p>
       <p v-if="errorEnvio" class="text-danger mt-2 mb-0" role="alert">{{ errorEnvio }}</p>
@@ -90,7 +90,7 @@ onMounted(actualizar);
     <section>
       <div class="d-flex align-items-center justify-content-between">
         <h2 class="h5">Historial de movimientos</h2>
-        <button class="btn btn-link" :disabled="cargando || enviando" @click="actualizar()">Actualizar</button>
+        <button type="button" class="btn btn-link" :disabled="cargando || enviando" @click="actualizar()">Actualizar</button>
       </div>
       <p v-if="cargando" role="status">Cargando movimientos…</p>
       <p v-if="errorConsulta" role="alert" class="text-danger">{{ errorConsulta }}</p>
@@ -107,7 +107,7 @@ onMounted(actualizar);
           </tbody>
         </table>
       </div>
-      <button v-if="siguiente" class="btn btn-outline-secondary" :disabled="cargando || enviando"
+      <button v-if="siguiente" type="button" class="btn btn-outline-secondary" :disabled="cargando || enviando"
               @click="actualizar(true)">Ver movimientos anteriores</button>
     </section>
   </div>

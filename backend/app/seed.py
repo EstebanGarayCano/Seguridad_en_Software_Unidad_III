@@ -30,7 +30,12 @@ def conectar(intentos: int = 30):
 
 def crear_cuenta(cursor, nombre: str, email: str, password: str, rol: str) -> bool:
     cursor.execute("SELECT id FROM cuentas WHERE email = %s", (email.lower(),))
-    if cursor.fetchone():
+    existente = cursor.fetchone()
+    if existente:
+        cursor.execute(
+            "UPDATE cuentas SET password_hash = %s WHERE id = %s",
+            (hashear_password(password), existente[0]),
+        )
         return False
     cursor.execute(
         "INSERT INTO cuentas (nombre, email, password_hash, rol, estado, creditos) VALUES (%s, %s, %s, %s, 'activo', %s)",
@@ -41,7 +46,17 @@ def crear_cuenta(cursor, nombre: str, email: str, password: str, rol: str) -> bo
 
 def main() -> int:
     caso = cargar_caso()
-    seed_password = os.environ.get("SEED_PASSWORD", "prueba123")
+    seed_password = os.environ.get("SEED_PASSWORD", "").strip()
+    admin_password = os.environ.get("ADMIN_PASSWORD", "").strip()
+    if (
+        len(seed_password) < 12
+        or len(admin_password) < 12
+        or seed_password == "prueba123"
+        or admin_password == "admin123"
+    ):
+        raise SystemExit(
+            "El seed requiere SEED_PASSWORD y ADMIN_PASSWORD fuertes; no se ejecutará sin ellos."
+        )
 
     conn = conectar()
     cursor = conn.cursor()
@@ -51,7 +66,7 @@ def main() -> int:
             cursor,
             "Administrador",
             os.environ.get("ADMIN_EMAIL", "admin@plantilla.test"),
-            os.environ.get("ADMIN_PASSWORD", "admin123"),
+            admin_password,
             "admin",
         )
         # Segundo administrador (la ficha pide al menos dos cuentas por rol).
@@ -59,7 +74,7 @@ def main() -> int:
             cursor,
             "Administrador Dos",
             os.environ.get("ADMIN2_EMAIL", f"admin2@{caso['clave']}.test"),
-            os.environ.get("ADMIN_PASSWORD", "admin123"),
+            admin_password,
             "admin",
         )
         for cuenta in caso.get("cuentas_prueba", []):

@@ -7,13 +7,15 @@ Carlos Sebastian Castillo Silva, Jorge Andres Ayala.
 ## Instalación y ejecución
 ```bash
 cp .env.example .env            # Windows PowerShell: Copy-Item .env.example .env   (CASO=healthsync)
-docker compose up --build       # la primera vez tarda varios minutos
+# Sustituya todos los marcadores del .env por secretos locales.
+docker compose --profile seed up --build  # primer arranque; carga datos de laboratorio
 ```
-- Aplicación: http://localhost:8080 · Correos (Mailpit): http://localhost:8025
-- Reiniciar desde cero: `docker compose down -v && docker compose up --build`
+- Aplicación: https://localhost:8443 (certificado local autofirmado) · Correos: http://localhost:8025
+- Arranques posteriores: `docker compose up --build` (sin ejecutar el seed).
+- Reiniciar desde cero: `docker compose down -v && docker compose --profile seed up --build`.
 - Cuentas de prueba y estado de cada módulo: ver [`ENTREGA.md`](ENTREGA.md).
 - Servicios: `web` (Vue+nginx), `backend` (Flask), `db` (MySQL), `worker` (robot C++ de validación, 60 s),
-  `worker-alertas` (robot C++ de alertas, 1 s), `mailpit`, `mock-api`, `seed`.
+  `worker-alertas` (robot C++ de alertas, 1 s), `mailpit` y `mock-api`. `seed` se habilita solo con el perfil homónimo.
 - Organización del código y flujo de trabajo del equipo: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Módulos y responsables
@@ -28,13 +30,13 @@ docker compose up --build       # la primera vez tarda varios minutos
 
 ## Prueba rápida después de levantar
 1. Mailpit (http://localhost:8025): a los pocos segundos llegan dos correos «Alerta de salud» (Paciente Uno y Profesional Uno), disparados por el robot de alertas con la métrica semilla de 138 bpm.
-2. En menos de 60 s, `profesional.robot@healthsync.test` pasa a activo (robot de validación) y recibe su correo de activación.
-3. Ingrese como `paciente1@healthsync.test` / `prueba123`: saldo de 40 créditos, consultas, métricas y alertas.
+2. En menos de 60 s, el robot marca estructuralmente la tarjeta ficticia como prevalidada; un administrador debe aprobar la solicitud para activarla.
+3. Ingrese como `paciente1@healthsync.test` con la contraseña local `SEED_PASSWORD`.
 4. Logs de los robots: `docker compose logs -f worker worker-alertas`.
 
 ## Generar la entrega
 ```bash
-docker compose down -v && docker compose up --build    # verificar arranque desde cero
+docker compose down -v && docker compose --profile seed up --build
 python scripts/empaquetar.py --grupo <identificador>   # crea entregas/<grupo>-<fecha>.zip y su SHA-256
 ```
 
@@ -53,7 +55,7 @@ Punto de partida común para los dos casos del curso: **HealthSync** y **AI Agen
 ## Arquitectura
 
 ```
-Navegador ──► localhost:8080 ── web (nginx + SPA Vue) ──/api──► backend (Flask + gunicorn)
+Navegador ──► localhost:8443/TLS ── web (nginx + SPA Vue) ──/api──► backend (Flask + gunicorn)
                                                                   │      │       │
                                                                  db   mailpit  mock-api
                                                               (MySQL)  (correo) (API externa simulada)
@@ -65,7 +67,7 @@ Navegador ──► localhost:8080 ── web (nginx + SPA Vue) ──/api──
 |---|---|---|
 | `web` | nginx 1.30 + Vue 3 + Bootstrap 5 | Sirve la SPA y redirige `/api` al backend. |
 | `backend` | Python 3.13, Flask 3.1, gunicorn | API REST con la lógica de negocio. |
-| `seed` | (misma imagen del backend) | Se ejecuta una vez al arrancar y crea el administrador y las cuentas de prueba. |
+| `seed` | (misma imagen del backend) | Perfil explícito `seed`; carga las cuentas de laboratorio solo cuando se solicita. |
 | `db` | MySQL 8.4 LTS | Base de datos. |
 | `worker` | C++17 + libcurl | Robot periódico. Consulta `/api/internal/*` del backend. |
 | `mailpit` | Mailpit | Captura todos los correos que envía la aplicación. No envía nada a Internet. |
@@ -95,15 +97,15 @@ Las imágenes se construyen en la máquina de cada persona, así que deberían f
 # 1. Crear el archivo .env (elija su caso editando CASO)
 cp .env.example .env              # Windows PowerShell: Copy-Item .env.example .env
 
-# 2. Construir y levantar todo
-docker compose up --build
+# 2. Construir y levantar todo, incluido el seed inicial
+docker compose --profile seed up --build
 
 # 3. Abrir
-#    Aplicación:   http://localhost:8080
+#    Aplicación:   https://localhost:8443
 #    Correos:      http://localhost:8025
 ```
 
-La cuenta de administrador y la contraseña de las cuentas de prueba están en `.env`. Los correos de las cuentas de prueba de cada caso están en `casos/<caso>/README.md`.
+La cuenta de administrador y la contraseña de las cuentas de prueba se configuran exclusivamente en `.env`. Los correos de las cuentas de prueba de cada caso están en `casos/<caso>/README.md`.
 
 Comandos útiles:
 

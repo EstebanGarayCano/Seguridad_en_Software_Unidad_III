@@ -52,18 +52,19 @@ async function probarApiExterna() {
 <template>
   <div class="col-lg-8">
     <h1 class="h3">Panel</h1>
-    <p v-if="cuenta">Bienvenido, <span v-html="cuenta.nombre"></span>. Rol: <strong>{{ cuenta.rol }}</strong>.</p>
+    <p v-if="cuenta">Bienvenido, <span>{{ cuenta.nombre }}</span>. Rol: <strong>{{ cuenta.rol }}</strong>.</p>
 
     <h2 class="h5 mt-4">Mi perfil</h2>
     <form class="d-flex gap-2 mb-3" @submit.prevent="guardarPerfil">
-      <input v-model="nombre" class="form-control" />
-      <button class="btn btn-dark">Guardar</button>
+      <label class="visually-hidden" for="nombre-perfil">Nombre</label>
+      <input id="nombre-perfil" v-model="nombre" class="form-control" />
+      <button type="submit" class="btn btn-dark">Guardar</button>
     </form>
     <div v-if="mensaje" class="alert alert-success py-2">{{ mensaje }}</div>
 
     <h2 class="h5 mt-4">API externa</h2>
-    <button class="btn btn-outline-dark btn-sm" @click="probarApiExterna">Probar la API externa (simulada)</button>
-    <div v-if="error" class="alert alert-danger py-2 mt-3" v-html="error"></div>
+    <button type="button" class="btn btn-outline-dark btn-sm" @click="probarApiExterna">Probar la API externa (simulada)</button>
+    <div v-if="error" class="alert alert-danger py-2 mt-3">{{ error }}</div>
     <pre v-if="resultado" class="bg-light border rounded p-3 mt-3 small">{{ JSON.stringify(resultado, null, 2) }}</pre>
   </div>
 </template>

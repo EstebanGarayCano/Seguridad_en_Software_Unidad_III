@@ -17,16 +17,17 @@ Ninguno adicional a `GUIA_AUDITOR.md`:
 
 ```bash
 cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
-docker compose up --build
+# Reemplace los marcadores por secretos locales antes de continuar.
+docker compose --profile seed up --build
 ```
 
-- Aplicación: http://localhost:8080 · Correos: http://localhost:8025
-- Servicios: `db`, `mailpit`, `mock-api`, `seed` (termina al cargar los datos), `backend`, `worker` (robot de validación, cada 60 s), `worker-alertas` (robot de alertas, cada 1 s), `web`.
-- Al primer arranque, el robot de alertas dispara la alerta semilla de Paciente Uno: en Mailpit aparecen dos correos «Alerta de salud» (paciente y Profesional Uno). Y en menos de 60 s el robot de validación activa a `profesional.robot@healthsync.test`.
+- Aplicación: https://localhost:8443 · Correos: http://localhost:8025
+- Servicios: `db`, `mailpit`, `mock-api`, `backend`, `worker`, `worker-alertas` y `web`. El servicio `seed` se ejecuta únicamente con el perfil `seed`.
+- Al primer arranque, el robot de alertas dispara la alerta semilla. El robot de validación solo precomprobará la documentación; un administrador activa `profesional.robot@healthsync.test`.
 
 ## Cuentas de prueba
 
-Todas usan la contraseña `SEED_PASSWORD` del `.env` (`prueba123`), salvo los administradores, que usan `ADMIN_PASSWORD` (`admin123`).
+Las cuentas de prueba usan `SEED_PASSWORD` del `.env`; los administradores usan `ADMIN_PASSWORD`.
 
 | Rol | Correo | Datos semilla asociados |
 |---|---|---|
@@ -36,7 +37,7 @@ Todas usan la contraseña `SEED_PASSWORD` del `.env` (`prueba123`), salvo los ad
 | paciente | paciente2@healthsync.test | 60 créditos (100 − 2 consultas). Pulsera vinculada y métricas. Alerta SpO2 < 90 (no se dispara). **Sin consentimientos** (para probar el 403 al ver métricas) |
 | profesional | profesional1@healthsync.test | Activo, Medicina general, 20 créditos por consulta. Tiene consentimiento de Paciente Uno |
 | profesional | profesional2@healthsync.test | Activo, Medicina general, 20 créditos. Cita pasada con Paciente Uno pendiente de notas clínicas |
-| profesional (pendiente) | profesional.robot@healthsync.test | Documentación completa (tarjeta ficticia, especialidad, mayor de edad): lo activa el robot en ≤ 60 s |
+| profesional (pendiente) | profesional.robot@healthsync.test | Documentación ficticia completa: el robot la prevalida y un administrador la activa |
 | profesional (pendiente) | profesional.pendiente@healthsync.test | Sin tarjeta: el robot no lo valida; se aprueba o rechaza desde el panel de admin |
 
 Códigos de referido de las cuentas semilla activas: `SEMILLA<id>` con dos dígitos (por ejemplo `SEMILLA03`). Se ven en `/referidos` de cada cuenta.
